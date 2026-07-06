@@ -9,6 +9,8 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogBuilder
@@ -352,6 +354,27 @@ class NewSkillAction(private val skillsDir: File, private val project: com.intel
 
 // ── Toggle Permanent (right-click on files in tree) ───────────────────────────
 
+class TogglePermanentProjectViewAction : AnAction("Mark as permanent", null, AllIcons.Actions.Commit) {
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+
+    override fun update(e: AnActionEvent) {
+        val project = e.project
+        val file = e.getData(CommonDataKeys.VIRTUAL_FILE)?.path?.let(::File)
+        val enabled = project != null && file != null && isPermanentEligibleFile(project, file)
+        e.presentation.isEnabledAndVisible = enabled
+        if (file != null) {
+            e.presentation.text = if (file.name.startsWith("permanent-")) "Make non-permanent" else "Mark as permanent"
+            e.presentation.icon = if (file.name.startsWith("permanent-")) AllIcons.Actions.Cancel else AllIcons.Actions.Commit
+        }
+    }
+
+    override fun actionPerformed(e: AnActionEvent) {
+        val project = e.project ?: return
+        val file = e.getData(CommonDataKeys.VIRTUAL_FILE)?.path?.let(::File) ?: return
+        TogglePermanentAction(file, project).actionPerformed(e)
+    }
+}
+
 class TogglePermanentAction(private val file: File, private val project: com.intellij.openapi.project.Project) :
     AnAction(
         if (file.name.startsWith("permanent-")) "Make non-permanent" else "Mark as permanent",
@@ -389,5 +412,24 @@ class TogglePermanentAction(private val file: File, private val project: com.int
         val status = if (target.name.startsWith("permanent-")) "Permanent" else "Non-permanent"
         DddNotifications.showInfo(project, "File updated ✅", "$status: <b>${target.name.removePrefix("permanent-")}</b>")
     }
+}
+
+private fun isPermanentEligibleFile(project: Project, file: File): Boolean {
+    if (!file.isFile || file.extension != "md") return false
+    val aiContextRoot = project.basePath?.let { File(it, ".ai_context") } ?: return false
+    val parent = file.parentFile ?: return false
+    val allowedDirs = listOf(
+        File(aiContextRoot, "skills"),
+        File(aiContextRoot, "tasks/done"),
+        File(aiContextRoot, "tasks/specification"),
+        File(aiContextRoot, "tasks/technical")
+    )
+    return allowedDirs.any { safeCanonical(parent) == safeCanonical(it) }
+}
+
+private fun safeCanonical(file: File): File = try {
+    file.canonicalFile
+} catch (_: Exception) {
+    file.absoluteFile
 }
 

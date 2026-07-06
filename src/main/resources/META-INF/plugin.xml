@@ -107,6 +107,12 @@
                 text="New Task"
                 description="Archive current task, select specs to delete, scaffold next task"
             />
+            <action
+                id="ddd.togglePermanent"
+                class="ai.documentationfirst.ddd.actions.TogglePermanentProjectViewAction"
+                text="Mark as permanent"
+                description="Toggle the permanent-* prefix for the selected context file"
+            />
         </group>
     </actions>
 </idea-plugin>
