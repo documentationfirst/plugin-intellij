@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>ai.documentationfirst.ddd</id>
     <name>Documentation First</name>
-    <version>1.0.1</version>
+    <version>1.0.2</version>
     <vendor url="https://documentationfirst.ai" email="contact@documentationfirst.ai">
         Documentation First
     </vendor>
@@ -35,6 +35,11 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <b>1.0.2</b><br/>
+        <ul>
+            <li>Added a Permanent toggle action in the IntelliJ Project View context menu.</li>
+            <li>Eligible Markdown context files can now be marked as permanent or made non-permanent by adding/removing the <code>permanent-</code> prefix.</li>
+        </ul>
         <b>1.0.1</b><br/>
         <ul>
             <li>Steps retrospective Task</li>

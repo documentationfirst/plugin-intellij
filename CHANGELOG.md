@@ -1,5 +1,11 @@
 # Changelog — Documentation First (IntelliJ)
 
+## [1.0.2] — 2026-07-06
+
+### New features
+- **Permanent toggle action** — Markdown context files can now be marked as permanent or made non-permanent from the IntelliJ Project View via the `Documentation First` context menu.
+- The toggle adds or removes the `permanent-` prefix for eligible `.ai_context` files in `skills/`, `tasks/done/`, `tasks/specification/`, and `tasks/technical/`.
+
 ## [1.0.1] — 2026-05-21
 
 ### New features

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "ai.documentationfirst"
-version = "1.0.1"
+version = "1.0.2"
 
 kotlin {
     jvmToolchain(17)
@@ -31,7 +31,7 @@ dependencies {
 intellijPlatform {
     pluginConfiguration {
         name = "Documentation First - DDD2"
-        version = "1.0.1"
+        version = "1.0.2"
         description = """
             Make your documentation a superpower contextual memory for your AI agent.
             Documentation-Driven Development v2 for agentic AI: auto-detects .ai_context/,
