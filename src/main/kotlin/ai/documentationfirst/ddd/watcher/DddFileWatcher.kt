@@ -42,19 +42,13 @@ class DddFileWatcher(private val project: Project) : Disposable {
     }
 
     private fun isRelevantEvent(event: VFileEvent): Boolean {
+        val root = project.basePath ?: return false
         val path = event.path
-        // Only react to .md files inside .ai_context/
-        if (!path.contains(".ai_context")) return false
-        return when (event) {
-            is VFileCreateEvent -> path.endsWith(".md")
-            is VFileDeleteEvent -> path.endsWith(".md")
-            is VFileMoveEvent -> path.endsWith(".md") || event.oldPath.endsWith(".md")
-            is VFilePropertyChangeEvent -> {
-                event.propertyName == VirtualFile.PROP_NAME &&
-                        (path.endsWith(".md") || (event.oldValue as? String)?.endsWith(".md") == true)
-            }
-            else -> false
-        }
+        if (!path.startsWith(root + "/")) return false
+        // Include content changes and directory creation, not only Markdown renames.
+        return path.endsWith(".md") || path.endsWith(".json") || path.endsWith(".yaml") ||
+            path.endsWith(".yml") || event is VFileCreateEvent || event is VFileDeleteEvent ||
+            event is VFileMoveEvent || event is VFilePropertyChangeEvent
     }
 
     private fun refreshToolWindow() {

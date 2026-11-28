@@ -4,6 +4,7 @@ dist/
 
 # Gradle
 .gradle/
+/.intellijPlatform/
 local.properties
 
 # IDE

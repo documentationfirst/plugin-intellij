@@ -1,5 +1,7 @@
 package ai.documentationfirst.ddd.templates
 
+import ai.documentationfirst.ddd.integration.IntegrationModel
+import com.fasterxml.jackson.databind.node.ObjectNode
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -299,27 +301,15 @@ object TemplateProvider {
     steps: List<Triple<String, String, Boolean>>,  // name, description, done
     todos: List<String>
   ): String {
-    val esc = { s: String -> s.replace("\\", "\\\\").replace("\"", "\\\"") }
-    val stepsJson = steps.joinToString(",\n    ") { (name, desc, done) ->
-      """{"name":"${esc(name)}","description":"${esc(desc)}","done":$done}"""
-    }
-    val todosJson = todos.joinToString(",\n      ") { t ->
-      """{"text":"${esc(t)}","done":false}"""
-    }
-    return """{
-  "vision": "${esc(vision)}",
-  "steps": [
-    $stepsJson
-  ],
-  "task": {
-    "title": "${esc(title)}",
-    "description": "${esc(description)}",
-    "startedAt": "${nowIso()}",
-    "todos": [
-      $todosJson
-    ]
-  }
-}"""
+    val state = IntegrationModel.mapper.createObjectNode()
+    state.put("vision", vision)
+    val stepNodes = state.putArray("steps")
+    steps.forEach { (name, desc, done) -> stepNodes.addObject().put("name", name).put("description", desc).put("done", done) }
+    val task = state.putObject("task")
+    task.put("title", title).put("description", description).put("startedAt", nowIso())
+    val taskNodes = task.putArray("todos")
+    todos.forEach { taskNodes.addObject().put("text", it).put("done", false) }
+    return IntegrationModel.mapper.writerWithDefaultPrettyPrinter().writeValueAsString(state)
   }
 
   fun methodologySkillMd(): String = """
@@ -342,7 +332,7 @@ object TemplateProvider {
         3. `vision.md` — product direction and epic goals
         4. `steps/` — roadmap phases for the current vision
         5. `dev-context.json` — active task: title, description, todos, step progress
-        6. `tasks/specification/` — functional specs for the current task
+        6. When an SDD provider is active in dev-context.json, read the selected SDD spec and task list at their original paths; otherwise read tasks/specification/.
         7. `tasks/done/` — what was already implemented
         8. `tasks/technical/` — technical decisions
 
@@ -351,12 +341,12 @@ object TemplateProvider {
         ## Session protocol
 
         ### 1. Read before acting
-        Read all context files above in order before taking any action.
+        Read the applicable context files before acting. In SDD mode, read linked artifacts in place; only change a task checkbox through the panel's guarded action.
         > These files are the project's memory. Never assume the state of the code without reading them.
 
         ### 2. Spec before code
         For any new feature, fix, or refactoring:
-        1. Create `tasks/specification/spec-<feature>.md` with: context, expected behaviour, components, plan
+        1. In standalone DDD mode, create the spec under tasks/specification/. In SDD mode, use the selected SDD source in place and do not duplicate the spec under .ai_context/.
         2. Optionally generate `tasks/specification/spec-<feature>-preview.html` for UI tasks
         3. Wait for explicit developer validation before writing any production code
 
@@ -453,10 +443,11 @@ object TemplateProvider {
   }
 
   private fun historyLine(type: String, title: String, completedStep: String = "", vision: String = ""): String {
-    val esc = { s: String -> s.replace("\"", "\\\"") }
-    val visionPart = if (vision.isNotBlank()) ""","vision":"${esc(vision)}"""" else ""
-    val stepPart = if (completedStep.isNotBlank()) ""","completedStep":"${esc(completedStep)}"""" else ""
-    return """{"type":"$type","title":"${esc(title)}"$visionPart$stepPart,"endedAt":"${nowIso()}"}"""
+    val node = IntegrationModel.mapper.createObjectNode()
+    node.put("date", nowIso()).put("type", type).put("title", title)
+    if (completedStep.isNotBlank()) node.put("completedStep", completedStep)
+    if (vision.isNotBlank()) node.put("vision", vision)
+    return IntegrationModel.mapper.writeValueAsString(node)
   }
 
   fun projectReadmeMd(projectName: String): String = """
@@ -545,10 +536,11 @@ object TemplateProvider {
     description: String,
     todos: List<String>
   ) {
+    val previous = IntegrationModel.read(aiContextRoot.parentFile)
     // Archive to history.json
     val devContextFile = File(aiContextRoot, "dev-context.json")
     if (devContextFile.exists()) {
-      val oldTitle = Regex(""""title"\s*:\s*"([^"]*?)"""").find(devContextFile.readText())?.groupValues?.get(1) ?: ""
+      val oldTitle = previous.path("task").path("title").asText("")
       File(aiContextRoot, "history.json").appendText(historyLine("vision", oldTitle) + "\n")
     }
 
@@ -568,7 +560,8 @@ object TemplateProvider {
     // Overwrite vision.md and dev-context.json
     File(aiContextRoot, "vision.md").writeText(visionMd(vision))
     val stepsTriple = steps.map { (name, desc) -> Triple(name, desc, false) }
-    devContextFile.writeText(devContextJson(title, description, vision, stepsTriple, todos))
+    IntegrationModel.write(aiContextRoot.parentFile, IntegrationModel.preserve(previous, IntegrationModel.mapper.readTree(devContextJson(title, description, vision, stepsTriple, todos)) as ObjectNode))
+    if (IntegrationModel.active(previous)) { IntegrationModel.pointer(aiContextRoot.parentFile); return }
 
     // Create spec file for the first task of the new vision
     File(aiContextRoot, "tasks/specification/${newTaskSpecFilename(title)}").writeText(newTaskSpecMd(title, description))
@@ -582,26 +575,24 @@ object TemplateProvider {
     todos: List<String>,
     specsToDelete: List<String> = emptyList()
   ) {
+    val previous = IntegrationModel.read(aiContextRoot.parentFile)
     val devContextFile = File(aiContextRoot, "dev-context.json")
     var currentVision = ""
     var currentSteps = listOf<Triple<String, String, Boolean>>()
 
     if (devContextFile.exists()) {
-      val text = devContextFile.readText()
-      // Extract vision
-      currentVision = Regex(""""vision"\s*:\s*"([^"]*?)"""").find(text)?.groupValues?.get(1) ?: ""
-      val oldTaskTitle = Regex(""""title"\s*:\s*"([^"]*?)"""").find(text)?.groupValues?.get(1) ?: ""
-      // Parse steps — mark completedStep as done
-      val stepRegex = Regex(""""name"\s*:\s*"([^"]*?)"[^}]*?"description"\s*:\s*"([^"]*?)"[^}]*?"done"\s*:\s*(true|false)""")
-      currentSteps = stepRegex.findAll(text).map { m ->
-        val name = m.groupValues[1]
-        val desc = m.groupValues[2]
-        val wasDone = m.groupValues[3] == "true"
-        Triple(name, desc, wasDone || (completedStep.isNotBlank() && name.lowercase().contains(completedStep.lowercase())))
-      }.toList()
-      File(aiContextRoot, "history.json").appendText(
-        historyLine("task", oldTaskTitle, completedStep, currentVision) + "\n"
-      )
+      currentVision = previous.path("vision").asText("")
+      val oldTaskTitle = previous.path("task").path("title").asText("")
+      currentSteps = previous.path("steps").map { step ->
+        val name = step.path("name").asText("")
+        Triple(name, step.path("description").asText(""), step.path("done").asBoolean() || (completedStep.isNotBlank() && name == completedStep))
+      }
+      val history = IntegrationModel.mapper.readTree(historyLine("task", oldTaskTitle, completedStep, currentVision)) as ObjectNode
+      if (previous.path("specPath").isTextual) {
+        val spec = previous.path("specPath").asText()
+        history.put("specPath", spec); history.put("feature", File(spec).parentFile?.name ?: "")
+      }
+      File(aiContextRoot, "history.json").appendText(IntegrationModel.mapper.writeValueAsString(history) + "\n")
     }
 
     clearTasks(aiContextRoot, specsToDelete)
@@ -614,13 +605,18 @@ object TemplateProvider {
         stepFile.appendText("\n\n## Retrospective — ${today()}\n\n- ✅ What worked:\n- ⚠️ What blocked:\n- 📌 To remember:\n")
       }
     }
-    devContextFile.writeText(devContextJson(title, description, currentVision, currentSteps, todos))
+    IntegrationModel.write(aiContextRoot.parentFile, IntegrationModel.preserve(previous, IntegrationModel.mapper.readTree(devContextJson(title, description, currentVision, currentSteps, todos)) as ObjectNode))
+    if (IntegrationModel.active(previous)) { IntegrationModel.pointer(aiContextRoot.parentFile); return }
 
     // Create spec file for the new task
     File(aiContextRoot, "tasks/specification/${newTaskSpecFilename(title)}").writeText(newTaskSpecMd(title, description))
   }
 
   private fun clearTasks(aiContextRoot: File, specsToDelete: List<String> = emptyList()) {
+    for (dir in listOf("tasks/done", "tasks/specification", "tasks/technical")) {
+      val candidate = File(aiContextRoot, dir)
+      require(candidate.canonicalFile.toPath().startsWith(aiContextRoot.canonicalFile.toPath()) && !java.nio.file.Files.isSymbolicLink(candidate.toPath())) { "Context directory must not redirect a reset: $dir" }
+    }
     // done/ — clear non-permanent reports, keep permanent-* handoff/reference reports
     File(aiContextRoot, "tasks/done").listFiles()
       ?.filter { !it.name.startsWith("permanent-") && it.name != ".gitkeep" }
@@ -628,7 +624,7 @@ object TemplateProvider {
 
     // specification/ — only delete explicitly selected files
     File(aiContextRoot, "tasks/specification").listFiles()
-      ?.filter { !it.name.startsWith("permanent-") && it.name != ".gitkeep" && !specsToDelete.contains(it.name) }
+      ?.filter { !it.name.startsWith("permanent-") && it.name != ".gitkeep" && !specsToDelete.contains(it.name) && !(IntegrationModel.active(IntegrationModel.read(aiContextRoot.parentFile)) && it.name == "README.md") }
       ?.forEach { it.delete() }
 
     // technical/ — clear non-permanent

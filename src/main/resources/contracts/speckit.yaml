@@ -1,0 +1,7 @@
+name: spec-kit
+root: specs
+constitution: .specify/memory/constitution.md
+artifacts:
+  spec: spec.md
+  plan: plan.md
+  tasks: tasks.md

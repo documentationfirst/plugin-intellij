@@ -1,5 +1,23 @@
 # Changelog — Documentation First (IntelliJ)
 
+## [1.0.3] — 2026-11-28
+
+### New features
+- **SDD integration** — Project, SDD and Application contract sections; spec-kit detection and configurable Markdown input, current-spec links, original-file checkbox editing and linked reports. Adapter fields drive artifact roles and companion-task suggestions; reports work for every recognized spec.
+- **xd-contract support** — import/export with a shared structural schema and byte-preserving copies.
+- **Context panel** — native compact sections, step progress, explicit empty states, preserved scrolling and a persistent IntelliJ divider. Contract, Context, Vision and Guide open in the editor from a fixed purple strip; links wrap in narrow panels without duplication under Project.
+- **Diagnostics** — About identifies the loaded version, context path and panel revision.
+
+### Fixes
+- Root document links survive invalid metadata; tree selection and expansion survive refresh.
+- Permanent actions reject SDD paths/origins even when invoked directly.
+- Explicit report retention and integration metadata are preserved through resets.
+
+### Validation
+- Workflow and local validation guides supplied; focused action and provider tests added.
+- Builds, tests, Plugin Verifier and live UI validation remain to be run locally before publication.
+
+
 ## [1.0.2] — 2026-07-06
 
 ### New features

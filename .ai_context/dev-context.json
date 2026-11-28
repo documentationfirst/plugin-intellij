@@ -22,16 +22,28 @@
     "description": "Apply same dev-context.json structure (vision + steps + task with todos) to TemplateProvider.kt, DddActions.kt and DddToolWindowFactory.kt",
     "startedAt": "2026-05-16T00:00:00.000Z",
     "todos": [
-      { "text": "Update TemplateProvider.kt: devContextJson(), scaffoldInit/NewVision/NewTask", "done": true },
-      { "text": "Update DddActions.kt: NewTaskAction reads steps from dev-context.json", "done": true },
-      { "text": "Update DddToolWindowFactory.kt: ContextPanel shows vision+steps+todos", "done": true },
-      { "text": "Build and test in IntelliJ sandbox", "done": false }
+      {
+        "text": "Update TemplateProvider.kt: devContextJson(), scaffoldInit/NewVision/NewTask",
+        "done": true
+      },
+      {
+        "text": "Update DddActions.kt: NewTaskAction reads steps from dev-context.json",
+        "done": true
+      },
+      {
+        "text": "Update DddToolWindowFactory.kt: ContextPanel shows vision+steps+todos",
+        "done": true
+      },
+      {
+        "text": "Build and test in IntelliJ sandbox",
+        "done": false
+      }
     ]
   },
   "lastSession": {
-    "date": "2026-05-21",
-    "done": "Full UX polish pass: Quick init, spec auto-creation, steps retrospective, selective spec deletion, CONTRACT session protocol, plugin.xml marketplace, tests and CHANGELOG — v1.0.1 ready to publish",
-    "remaining": "Publish 1.0.1 to JetBrains Marketplace",
-    "blocker": ""
+    "date": "2026-10-29",
+    "done": "Moved the four root-document links out of Project into a fixed wrapping purple strip between tree and context; adapted conditional visibility, editor-opening and invalid-JSON tests. Revision: root-links-strip-v3.",
+    "remaining": "Run the local build/test and UI acceptance scenarios in docs/panel-validation.md, then reload the plugin. ",
+    "blocker": "CONTRACT reserves terminal/build/test execution to developer; installed plugin revision not observed."
   }
 }

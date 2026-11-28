@@ -12,16 +12,24 @@
 
 Works with **IntelliJ IDEA, WebStorm, Rider, PyCharm, GoLand** — any JetBrains IDE.
 
+
+## SDD input and application contracts
+
+The source version adds Project / SDD / Application contract sections. Read spec-kit or another tool's Markdown in place, select the current spec and tasks, and create linked done reports. Import, open and export `api/x-md-openapi.yaml` with structural validation.
+
+**[Workflow, compatibility and validation limits](docs/sdd-xd-contract.md)** · [Panel validation and local installation](docs/panel-validation.md) · [Knowledge and rights proposal](https://documentationfirst.ai/knowledge-rights.html)
+
 ---
 
 ## Features
 
 | Action | Description |
 |--------|-------------|
-| **DDD: Initialize Project** | Scaffolds `.ai_context/` with templates for the detected stack |
-| **DDD: New Feature Context** | Creates `features/{name}/specs-functional.md`, `specs-technical.md`, `DONE.md` |
-| **DDD: New Migration Plan** | Creates `migrations/{name}/migration-plan.md`, `MIGRATION_DONE.md` |
-| **DDD: View DONE.md** | Opens the nearest `DONE.md` in the editor |
+| **Initialize Context** | Create project context, vision, steps and first task |
+| **New Task / New Vision** | Manage work while preserving linked SDD files |
+| **Configure SDD input** | Select spec-kit or another Markdown tool |
+| **Create done report** | Link an execution report to a selected specification |
+| **Import / Export contract** | Exchange a validated xd-contract YAML file |
 
 **DDD Tool Window** — right sidebar panel to navigate all DDD files with icons per type.
 
@@ -38,7 +46,7 @@ Works with **IntelliJ IDEA, WebStorm, Rider, PyCharm, GoLand** — any JetBrains
 From the JetBrains Marketplace (when published), or install the `.zip` locally:
 
 ```
-Settings → Plugins → ⚙️ → Install Plugin from Disk → select ddd-plugin-jetbrains-1.0.0.zip
+Settings → Plugins → ⚙️ → Install Plugin from Disk → select plugin-intellij-1.0.3.zip
 ```
 
 ### 2. Open a project
@@ -55,19 +63,11 @@ Right-click → DDD → DDD: Initialize Project
 
 Or click **Initialize** in the startup notification.
 
-### 4. Create your first feature context
+### 4. Select your workflow
 
-```
-Right-click → DDD → DDD: New Feature Context → "authentication"
-```
+Use **Configure SDD input** to link an existing specification and optional tasks file. Without SDD, use **New Task** to create a specification under `.ai_context/tasks/specification/`.
 
-Creates:
-```
-.ai_context/features/authentication/
-├── specs-functional.md   ← edit this (PO / dev)
-├── specs-technical.md    ← edit this (dev)
-└── DONE.md               ← filled by the AI after completion
-```
+Use **Application contract → Import contract** to load an existing xd-contract. Click the file to read it; export saves a copy.
 
 ---
 
@@ -82,7 +82,7 @@ Creates:
 
 ```bash
 ./gradlew buildPlugin
-# → build/distributions/ddd-plugin-jetbrains-1.0.0.zip
+# → build/distributions/plugin-intellij-1.0.3.zip
 ```
 
 ### Run in sandbox

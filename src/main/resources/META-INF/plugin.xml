@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>ai.documentationfirst.ddd</id>
     <name>Documentation First</name>
-    <version>1.0.2</version>
+    <version>1.0.3</version>
     <vendor url="https://documentationfirst.ai" email="contact@documentationfirst.ai">
         Documentation First
     </vendor>
@@ -14,8 +14,9 @@
         Agent-agnostic: works with JetBrains AI, GitHub Copilot, Cursor, or any assistant.<br/><br/>
 
         <b>Spec-Driven Development (SDD), extended:</b><br/>
-        DDD engulfs SDD — the Markdown specs produced by tools like spec-kit, Kiro, or Tessl drop straight
-        into <code>.ai_context/</code>, where DDD hosts, versions, and compounds them for the whole project lifecycle.<br/><br/>
+        DDD reads existing SDD artifacts in place. Link spec-kit or another Markdown-based process,
+        follow its tasks, and keep execution reports in <code>.ai_context/</code>.
+        Import, open and export an xd-contract application contract with structural validation.<br/><br/>
 
         <b>How it works:</b><br/>
         Write specs → AI reads context → AI implements → AI writes done report → commit → next task<br/><br/>
@@ -35,6 +36,15 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <b>1.0.3</b><br/>
+        <ul>
+            <li>Added SDD integration: spec-kit detection, configurable Markdown input, current-spec links, original-file task editing and linked reports.</li>
+            <li>Added xd-contract import/export with structural validation and byte-preserving copies.</li>
+            <li>Rebuilt the context panel with compact sections, step progress, empty states and a persistent divider. Root document links now wrap in a fixed reference strip.</li>
+            <li>Preserved root document links with invalid metadata, tree selection and expansion on refresh, and report retention and integration metadata through resets.</li>
+            <li>Protected SDD files from permanent-toggle actions, including direct invocation.</li>
+            <li>Added About diagnostics for the loaded version, context path and panel revision.</li>
+        </ul>
         <b>1.0.2</b><br/>
         <ul>
             <li>Added a Permanent toggle action in the IntelliJ Project View context menu.</li>
@@ -84,9 +94,15 @@
     </extensions>
 
     <actions>
+        <action id="ddd.configureSdd" class="ai.documentationfirst.ddd.integration.ConfigureSddAction" text="Configure SDD input"/>
+        <action id="ddd.importContract" class="ai.documentationfirst.ddd.integration.ImportContractAction" text="Import application contract"/>
+        <action id="ddd.exportContract" class="ai.documentationfirst.ddd.integration.ExportContractAction" text="Export application contract"/>
         <group id="DddActionGroup" text="Documentation First" description="Documentation-Driven Development v2" popup="true">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="NewGroup" anchor="last"/>
+            <reference ref="ddd.configureSdd"/>
+            <reference ref="ddd.importContract"/>
+            <reference ref="ddd.exportContract"/>
 
             <action
                 id="ddd.initContext"

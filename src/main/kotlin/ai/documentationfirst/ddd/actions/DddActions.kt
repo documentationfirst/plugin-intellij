@@ -1,5 +1,7 @@
 package ai.documentationfirst.ddd.actions
 
+import ai.documentationfirst.ddd.integration.IntegrationModel
+import ai.documentationfirst.ddd.integration.IntegrationActions
 import ai.documentationfirst.ddd.detector.DddDetector
 import ai.documentationfirst.ddd.notifications.DddNotifications
 import ai.documentationfirst.ddd.templates.AgentProfile
@@ -122,6 +124,7 @@ class InitContextAction : AnAction(AllIcons.Actions.AddFile) {
         LocalFileSystem.getInstance().refreshAndFindFileByIoFile(aiContextRoot)?.refresh(true, true)
         DddToolWindowFactory.refresh(project)
 
+        IntegrationActions.run(project) { IntegrationActions.suggest(project) }
         DddNotifications.showInfo(
             project, "DDD initialized ✅",
             "Stack: <b>${DddDetector.check(project).stack.label}</b> — Profile: <b>${profile.name.lowercase()}</b>" +
@@ -210,8 +213,9 @@ class NewVisionAction : AnAction(AllIcons.Actions.Execute) {
         }
 
         // First task
-        val input = askContextInput(project, "New Vision (3/3) — First task") ?: return
+        val input = askContextInput(project, "New Vision (3/3) — First task", !IntegrationModel.active(IntegrationModel.read(aiContextRoot.parentFile))) ?: return
 
+        if (!IntegrationActions.retainReports(project)) return
         TemplateProvider.scaffoldNewVision(aiContextRoot, vision, steps, input.title, input.description, input.todos)
         LocalFileSystem.getInstance().refreshAndFindFileByIoFile(aiContextRoot)?.refresh(true, true)
         DddToolWindowFactory.refresh(project)
@@ -249,10 +253,8 @@ class NewTaskAction : AnAction(AllIcons.Actions.Execute) {
         val pendingSteps = mutableListOf<StepItem>()
         if (devContextFile.exists()) {
           try {
-            val text = devContextFile.readText()
-            val stepRegex = Regex(""""name"\s*:\s*"([^"]*?)"[^}]*?"description"\s*:\s*"([^"]*?)"[^}]*?"done"\s*:\s*(true|false)""")
-            stepRegex.findAll(text).forEach { m ->
-              if (m.groupValues[3] == "false") pendingSteps.add(StepItem(m.groupValues[1], m.groupValues[2]))
+            IntegrationModel.read(aiContextRoot.parentFile).path("steps").forEach { step ->
+                if (!step.path("done").asBoolean()) pendingSteps.add(StepItem(step.path("name").asText(), step.path("description").asText()))
             }
           } catch (_: Exception) {}
         }
@@ -272,7 +274,7 @@ class NewTaskAction : AnAction(AllIcons.Actions.Execute) {
         // Which spec files to keep? — multi-select, zero kept by default
         val specDir = File(aiContextRoot, "tasks/specification")
         val specsToDelete = mutableListOf<String>()
-        if (specDir.exists()) {
+        if (!IntegrationModel.active(IntegrationModel.read(aiContextRoot.parentFile)) && specDir.exists()) {
             val specFiles = specDir.listFiles()
                 ?.filter { it.name != ".gitkeep" && !it.name.startsWith("permanent-") && it.name.endsWith(".md") }
                 ?.map { it.name }
@@ -292,8 +294,9 @@ class NewTaskAction : AnAction(AllIcons.Actions.Execute) {
         }
 
         // New task
-        val input = askContextInput(project, "New Task (3/4)") ?: return
+        val input = askContextInput(project, "New Task", !IntegrationModel.active(IntegrationModel.read(aiContextRoot.parentFile))) ?: return
 
+        if (!IntegrationActions.retainReports(project)) return
         TemplateProvider.scaffoldNewTask(aiContextRoot, completedStep, input.title, input.description, input.todos, specsToDelete)
         LocalFileSystem.getInstance().refreshAndFindFileByIoFile(aiContextRoot)?.refresh(true, true)
         DddToolWindowFactory.refresh(project)
@@ -375,7 +378,8 @@ class TogglePermanentProjectViewAction : AnAction("Mark as permanent", null, All
     }
 }
 
-class TogglePermanentAction(private val file: File, private val project: com.intellij.openapi.project.Project) :
+class TogglePermanentAction(private val file: File, private val project: com.intellij.openapi.project.Project,
+    private val origin: ai.documentationfirst.ddd.integration.DocumentOrigin = ai.documentationfirst.ddd.integration.DocumentOrigin.PROJECT) :
     AnAction(
         if (file.name.startsWith("permanent-")) "Make non-permanent" else "Mark as permanent",
         null,
@@ -383,8 +387,13 @@ class TogglePermanentAction(private val file: File, private val project: com.int
     ) {
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabledAndVisible = project.basePath?.let { ai.documentationfirst.ddd.integration.PermanentPolicy.allows(File(it), file, origin) } == true
+    }
+
     override fun actionPerformed(e: AnActionEvent) {
-        if (!file.exists() || !file.isFile) return
+        val root = project.basePath?.let(::File) ?: return
+        if (!ai.documentationfirst.ddd.integration.PermanentPolicy.allows(root, file, origin)) return
 
         val parent = file.parentFile ?: return
         val targetName = if (file.name.startsWith("permanent-")) {
@@ -414,22 +423,6 @@ class TogglePermanentAction(private val file: File, private val project: com.int
     }
 }
 
-private fun isPermanentEligibleFile(project: Project, file: File): Boolean {
-    if (!file.isFile || file.extension != "md") return false
-    val aiContextRoot = project.basePath?.let { File(it, ".ai_context") } ?: return false
-    val parent = file.parentFile ?: return false
-    val allowedDirs = listOf(
-        File(aiContextRoot, "skills"),
-        File(aiContextRoot, "tasks/done"),
-        File(aiContextRoot, "tasks/specification"),
-        File(aiContextRoot, "tasks/technical")
-    )
-    return allowedDirs.any { safeCanonical(parent) == safeCanonical(it) }
-}
-
-private fun safeCanonical(file: File): File = try {
-    file.canonicalFile
-} catch (_: Exception) {
-    file.absoluteFile
-}
+private fun isPermanentEligibleFile(project: Project, file: File): Boolean =
+    project.basePath?.let { ai.documentationfirst.ddd.integration.PermanentPolicy.allows(File(it), file) } == true
 

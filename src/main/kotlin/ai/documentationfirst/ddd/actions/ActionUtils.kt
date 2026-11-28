@@ -56,7 +56,7 @@ data class ContextInput(
     val todos: List<String>
 )
 
-fun askContextInput(project: Project, titleLabel: String = "New context"): ContextInput? {
+fun askContextInput(project: Project, titleLabel: String = "New context", includeTodos: Boolean = true): ContextInput? {
     val titleField = JBTextField(30).apply { emptyText.text = "e.g. Authentication refactor" }
     val descArea = JTextArea(3, 30).apply {
         lineWrap = true
@@ -82,10 +82,12 @@ fun askContextInput(project: Project, titleLabel: String = "New context"): Conte
         gbc.gridy = 2; add(JLabel("Description"), gbc)
         gbc.gridy = 3; gbc.fill = GridBagConstraints.BOTH; gbc.weighty = 0.3
         add(JScrollPane(descArea), gbc)
+        if (includeTodos) {
         gbc.gridy = 4; gbc.fill = GridBagConstraints.HORIZONTAL; gbc.weighty = 0.0
         add(JLabel("Todo list (one task per line)"), gbc)
         gbc.gridy = 5; gbc.fill = GridBagConstraints.BOTH; gbc.weighty = 0.7
         add(JScrollPane(todosArea), gbc)
+        }
     }
 
     val builder = DialogBuilder(project).apply {
