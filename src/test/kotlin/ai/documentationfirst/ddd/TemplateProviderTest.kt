@@ -1,5 +1,6 @@
 package ai.documentationfirst.ddd
 
+import ai.documentationfirst.ddd.integration.IntegrationModel
 import ai.documentationfirst.ddd.templates.AgentProfile
 import ai.documentationfirst.ddd.templates.TemplateProvider
 import org.junit.jupiter.api.Assertions.*
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Path
+import java.time.Instant
 
 class TemplateProviderTest {
 
@@ -61,10 +63,10 @@ class TemplateProviderTest {
             "My Title", "My Desc", emptyList(), emptyList()
         )
 
-        val json = File(root, "dev-context.json").readText()
-        assertTrue(json.contains("\"title\":\"My Title\""))
-        assertTrue(json.contains("\"description\":\"My Desc\""))
-        assertTrue(json.contains("\"startedAt\""))
+        val task = IntegrationModel.mapper.readTree(File(root, "dev-context.json")).path("task")
+        assertEquals("My Title", task.path("title").asText())
+        assertEquals("My Desc", task.path("description").asText())
+        assertDoesNotThrow { Instant.parse(task.path("startedAt").asText()) }
     }
 
     @Test
@@ -236,9 +238,23 @@ class TemplateProviderTest {
 
         TemplateProvider.scaffoldNewTask(root, "", "New context", "New desc", emptyList())
 
-        val log = File(root, "history.json").readText()
-        assertTrue(log.contains("Old context"))
-        assertTrue(log.contains("endedAt"))
+        val historyFile = File(root, "history.json")
+        val firstLines = historyFile.readLines()
+        assertEquals(1, firstLines.size)
+        val first = IntegrationModel.mapper.readTree(firstLines.single())
+        assertEquals("Old context", first.path("title").asText())
+        assertEquals("task", first.path("type").asText())
+        assertDoesNotThrow { Instant.parse(first.path("date").asText()) }
+
+        TemplateProvider.scaffoldNewTask(root, "", "Third context", "Third desc", emptyList())
+
+        val lines = historyFile.readLines()
+        assertEquals(2, lines.size)
+        assertEquals(firstLines.single(), lines.first(), "Previous history entry must not be rewritten")
+        val second = IntegrationModel.mapper.readTree(lines[1])
+        assertEquals("New context", second.path("title").asText())
+        assertEquals("task", second.path("type").asText())
+        assertDoesNotThrow { Instant.parse(second.path("date").asText()) }
     }
 
     @Test
@@ -264,16 +280,16 @@ class TemplateProviderTest {
     }
 
     @Test
-    fun `scaffoldNewTask only deletes selected specs`(@TempDir tmp: Path) {
+    fun `scaffoldNewTask keeps selected specs and deletes unselected specs`(@TempDir tmp: Path) {
         val root = tmp.resolve(".ai_context").toFile()
         defaultInit(root)
         File(root, "tasks/specification/spec-a.md").writeText("# A")
         File(root, "tasks/specification/spec-b.md").writeText("# B")
 
-        TemplateProvider.scaffoldNewTask(root, "", "New task", "Desc", emptyList(), listOf("spec-a.md"))
+        TemplateProvider.scaffoldNewTask(root, "", "New task", "Desc", emptyList(), specsToKeep = listOf("spec-a.md"))
 
-        assertFalse(File(root, "tasks/specification/spec-a.md").exists(), "spec-a.md should be deleted")
-        assertTrue(File(root, "tasks/specification/spec-b.md").exists(), "spec-b.md should be kept")
+        assertTrue(File(root, "tasks/specification/spec-a.md").exists(), "Selected spec-a.md should be kept")
+        assertFalse(File(root, "tasks/specification/spec-b.md").exists(), "Unselected spec-b.md should be deleted")
     }
 
     @Test
@@ -328,6 +344,22 @@ class TemplateProviderTest {
             "vision.md must be preserved on new task")
         assertTrue(File(root, "steps/phase-1.md").exists(),
             "steps/ must be preserved on new task")
+    }
+
+    @Test
+    fun `scaffoldNewVision clears old specs and preserves permanent files`(@TempDir tmp: Path) {
+        val root = tmp.resolve(".ai_context").toFile()
+        defaultInit(root)
+        File(root, "tasks/specification/spec-old.md").writeText("# Old")
+        File(root, "tasks/specification/permanent-reference.md").writeText("# Reference")
+
+        TemplateProvider.scaffoldNewVision(root, "New vision", emptyList(), "Fresh task", "Desc", emptyList())
+
+        assertFalse(File(root, "tasks/specification/spec-old.md").exists())
+        assertFalse(File(root, "tasks/specification/spec-my-title.md").exists())
+        assertEquals("# Reference", File(root, "tasks/specification/permanent-reference.md").readText())
+        assertTrue(File(root, "tasks/specification/.gitkeep").exists())
+        assertTrue(File(root, "tasks/specification/spec-fresh-task.md").exists())
     }
 
     // ── contractMd ────────────────────────────────────────────────────────────

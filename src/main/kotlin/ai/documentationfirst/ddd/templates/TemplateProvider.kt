@@ -573,7 +573,7 @@ object TemplateProvider {
     title: String,
     description: String,
     todos: List<String>,
-    specsToDelete: List<String> = emptyList()
+    specsToKeep: List<String> = emptyList()
   ) {
     val previous = IntegrationModel.read(aiContextRoot.parentFile)
     val devContextFile = File(aiContextRoot, "dev-context.json")
@@ -595,7 +595,7 @@ object TemplateProvider {
       File(aiContextRoot, "history.json").appendText(IntegrationModel.mapper.writeValueAsString(history) + "\n")
     }
 
-    clearTasks(aiContextRoot, specsToDelete)
+    clearTasks(aiContextRoot, specsToKeep)
 
     // Append retrospective section to the completed step file
     if (completedStep.isNotBlank()) {
@@ -612,7 +612,7 @@ object TemplateProvider {
     File(aiContextRoot, "tasks/specification/${newTaskSpecFilename(title)}").writeText(newTaskSpecMd(title, description))
   }
 
-  private fun clearTasks(aiContextRoot: File, specsToDelete: List<String> = emptyList()) {
+  private fun clearTasks(aiContextRoot: File, specsToKeep: List<String> = emptyList()) {
     for (dir in listOf("tasks/done", "tasks/specification", "tasks/technical")) {
       val candidate = File(aiContextRoot, dir)
       require(candidate.canonicalFile.toPath().startsWith(aiContextRoot.canonicalFile.toPath()) && !java.nio.file.Files.isSymbolicLink(candidate.toPath())) { "Context directory must not redirect a reset: $dir" }
@@ -622,9 +622,9 @@ object TemplateProvider {
       ?.filter { !it.name.startsWith("permanent-") && it.name != ".gitkeep" }
       ?.forEach { it.delete() }
 
-    // specification/ — only delete explicitly selected files
+    // specification/ — delete unselected files, preserving explicitly selected files
     File(aiContextRoot, "tasks/specification").listFiles()
-      ?.filter { !it.name.startsWith("permanent-") && it.name != ".gitkeep" && !specsToDelete.contains(it.name) && !(IntegrationModel.active(IntegrationModel.read(aiContextRoot.parentFile)) && it.name == "README.md") }
+      ?.filter { !it.name.startsWith("permanent-") && it.name != ".gitkeep" && !specsToKeep.contains(it.name) && !(IntegrationModel.active(IntegrationModel.read(aiContextRoot.parentFile)) && it.name == "README.md") }
       ?.forEach { it.delete() }
 
     // technical/ — clear non-permanent

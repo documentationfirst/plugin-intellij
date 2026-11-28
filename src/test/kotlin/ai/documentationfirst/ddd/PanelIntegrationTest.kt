@@ -4,9 +4,11 @@ import ai.documentationfirst.ddd.actions.TogglePermanentAction
 import ai.documentationfirst.ddd.integration.*
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.Project
+import com.intellij.ui.scale.JBUIScale
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -17,6 +19,16 @@ import javax.swing.SwingUtilities
 import ai.documentationfirst.ddd.toolwindow.RootDocumentsPanel
 
 class PanelIntegrationTest {
+    companion object {
+        @JvmStatic
+        @BeforeAll
+        fun initializeUiScale() {
+            // Plain JUnit does not run the IntelliJ startup that precomputes UI scaling.
+            JBUIScale.setSystemScaleFactor(1f)
+            JBUIScale.setUserScaleFactorForTest(1f)
+        }
+    }
+
     @TempDir lateinit var root: File
     private fun file(path: String, text: String = "# document") = File(root, path).apply { parentFile.mkdirs(); writeText(text) }
 

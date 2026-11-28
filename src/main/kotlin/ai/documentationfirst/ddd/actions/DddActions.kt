@@ -273,7 +273,7 @@ class NewTaskAction : AnAction(AllIcons.Actions.Execute) {
 
         // Which spec files to keep? — multi-select, zero kept by default
         val specDir = File(aiContextRoot, "tasks/specification")
-        val specsToDelete = mutableListOf<String>()
+        val specsToKeep = mutableListOf<String>()
         if (!IntegrationModel.active(IntegrationModel.read(aiContextRoot.parentFile)) && specDir.exists()) {
             val specFiles = specDir.listFiles()
                 ?.filter { it.name != ".gitkeep" && !it.name.startsWith("permanent-") && it.name.endsWith(".md") }
@@ -289,7 +289,7 @@ class NewTaskAction : AnAction(AllIcons.Actions.Execute) {
                     addOkAction(); addCancelAction()
                 }
                 if (!specDialog.showAndGet()) return
-                specsToDelete.addAll(specList.selectedValuesList)
+                specsToKeep.addAll(specList.selectedValuesList)
             }
         }
 
@@ -297,7 +297,7 @@ class NewTaskAction : AnAction(AllIcons.Actions.Execute) {
         val input = askContextInput(project, "New Task", !IntegrationModel.active(IntegrationModel.read(aiContextRoot.parentFile))) ?: return
 
         if (!IntegrationActions.retainReports(project)) return
-        TemplateProvider.scaffoldNewTask(aiContextRoot, completedStep, input.title, input.description, input.todos, specsToDelete)
+        TemplateProvider.scaffoldNewTask(aiContextRoot, completedStep, input.title, input.description, input.todos, specsToKeep)
         LocalFileSystem.getInstance().refreshAndFindFileByIoFile(aiContextRoot)?.refresh(true, true)
         DddToolWindowFactory.refresh(project)
 
