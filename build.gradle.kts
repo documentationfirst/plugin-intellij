@@ -31,6 +31,7 @@ dependencies {
 }
 
 intellijPlatform {
+    buildSearchableOptions = false
     pluginConfiguration {
         name = "Documentation First - DDD2"
         version = "1.0.3"
